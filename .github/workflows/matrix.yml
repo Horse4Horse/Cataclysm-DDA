@@ -289,7 +289,15 @@ jobs:
       if: ${{ env.SKIP == 'false' && runner.os == 'macOS' && matrix.tiles == 1 }}
       run: |
           HOMEBREW_NO_AUTO_UPDATE=yes HOMEBREW_NO_INSTALL_CLEANUP=yes \
-              brew install pkgconf sdl3 sdl3_image sdl3_ttf sdl3_mixer
+              brew install pkgconf sdl3 sdl3_image sdl3_ttf sdl3_mixer readline ncurses
+          # sdl3-mixer.pc lists fluidsynth in Requires.private, fluidsynth.pc
+          # requires readline, and readline.pc requires ncurses. Both readline
+          # and ncurses are keg-only on macOS, so their .pc files are not on the
+          # default pkg-config search path. pkgconf then fails for both --cflags
+          # and --libs sdl3-mixer and the build silently drops -lSDL3_mixer.
+          echo "PKG_CONFIG_PATH=$(brew --prefix readline)/lib/pkgconfig:$(brew --prefix ncurses)/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" >> "$GITHUB_ENV"
+          # Fail here with a readable error instead of at link time.
+          pkg-config --cflags --libs sdl3-mixer
     - name: prepare
       if: ${{ env.SKIP == 'false' }}
       run: bash ./build-scripts/requirements.sh
